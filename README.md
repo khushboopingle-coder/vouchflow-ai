@@ -97,7 +97,38 @@ Create an account on the dashboard (tick *Start with sample data*) and explore. 
 (copy `.env.example`; every setting is explained there). Without a Gemini key everything works except reading new
 invoices by AI: they land in "needs review" and explanations use the plain template.
 
-**With Docker:** `docker compose up -d --build` starts the API, the dashboard and n8n (see [DEPLOY.md](DEPLOY.md)).
+## Run with Docker
+
+You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/). One command starts **3 containers**:
+
+| Container | Address | What it is |
+|---|---|---|
+| `vouchflow-api` | http://localhost:8000 (health at `/health`, docs at `/docs`) | FastAPI backend |
+| `vouchflow-dashboard` | http://localhost:8501 | Streamlit dashboard |
+| `vouchflow-n8n` | http://localhost:5678 | n8n automation (inside Docker it calls the API at `http://api:8000`) |
+
+```bash
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env   (skip if you already have a .env)
+docker compose up -d --build  # build the image and start everything
+docker compose ps             # api and dashboard should say "(healthy)"
+```
+
+- **Database:** leave `DATABASE_URL=` empty in `.env` and both containers share one SQLite file in the Docker volume
+  `vouchflow-db` (it survives restarts). Put a Neon link there to use PostgreSQL instead. If your `.env` already
+  holds a Neon link but you want SQLite for one run: `DATABASE_URL= docker compose up -d` (Git Bash) or
+  `$env:DATABASE_URL="sqlite:////app/db/vouchflow.db"; docker compose up -d` (PowerShell).
+- **Gemini key:** if `.env` has `GEMINI_API_KEY`, the containers use it (the demo set-up reads a few invoices with it).
+  Leave it empty to run without AI. Secrets stay in `.env`; the image never contains them (`.dockerignore`).
+- **How long it takes** (measured 23 Nov 2026 on a home connection): the first build takes about **16 minutes**
+  (Python packages ~10 min, the 80 MB contract-search model ~3 min). Later builds after a code change take seconds,
+  because those layers are cached. Starting the containers takes ~30 s. On the very first start the dashboard fills
+  the demo data (about **3–4 minutes**, it shows "Setting up demo data"); after that it opens straight away.
+- **Stop:** `docker compose down` (keeps your data) or `docker compose down -v` (also deletes the database volume).
+- **Logs:** `docker compose logs -f api dashboard`.
+- A one-off `RuntimeError: Expected ASGI message 'http.response.start'` in the dashboard log comes from Streamlit's
+  own web server while sending a static file; the page still works and it can be ignored.
+
+More deployment options (Render, Streamlit Cloud, Neon): [DEPLOY.md](DEPLOY.md).
 
 ## How to use it
 

@@ -89,7 +89,9 @@ python scripts/run_agent_eval.py         #        eval_hard_v2
 - Dashboard on Streamlit Community Cloud: main file `dashboard/app.py`, Python 3.12, pinned `requirements.txt`; secrets
   (`.streamlit/secrets.toml.example` lists the names) are copied into the environment by `dashboard/demo_setup.py`.
 - API on Render (`render.yaml`, start `python -m uvicorn backend.main:app`, health `/health`), database on Neon; or everything
-  with `docker compose up` (`Dockerfile`, `docker-compose.yml`; never built on this machine - Docker not installed).
+  with `docker compose up -d --build` (`Dockerfile`, `docker-compose.yml`; works here since 23 Nov 2026: 3 containers,
+  ONE image `vouchflow-ai:latest` built by `api` and reused by `dashboard` (`pull_policy: never`), MiniLM model
+  downloaded during the build; `DATABASE_URL` empty -> shared SQLite in volume `vouchflow-db`).
 - `backend/startup_check.py`: in `ENVIRONMENT=production` the API and dashboard refuse to start without a real `DATABASE_URL`
   (not SQLite) and a `VOUCHFLOW_SECRET_KEY` (32+ chars) and name the missing variable. Placeholder text counts as "not set".
 - Without any config the dashboard still runs on a temporary SQLite file and seeds the demo data. API peak memory ~266 MB.

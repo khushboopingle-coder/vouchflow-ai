@@ -4,7 +4,8 @@
 #   n8n        http://localhost:5678   (in n8n use the API address http://api:8000)
 #
 # Configuration comes from a .env file next to this one (copy .env.example). No secrets are in this file.
-# Without DATABASE_URL a SQLite file in the "vouchflow-db" volume is used (fine for a trial).
+# With DATABASE_URL empty a SQLite file in the "vouchflow-db" volume is used (fine for a trial).
+# Do not put a relative sqlite:///./... link here: each container would get its own separate file.
 # For real use put your Neon PostgreSQL link in DATABASE_URL and set ENVIRONMENT=production.
 
 x-vouchflow-env: &vouchflow-env
@@ -23,6 +24,7 @@ x-vouchflow-env: &vouchflow-env
 services:
   api:
     build: .
+    image: vouchflow-ai:latest      # built once here; the dashboard reuses the same image
     container_name: vouchflow-api
     restart: unless-stopped
     ports:
@@ -39,7 +41,8 @@ services:
       start_period: 40s
 
   dashboard:
-    build: .
+    image: vouchflow-ai:latest      # the image the api service builds (no second build)
+    pull_policy: never              # it only exists on this machine; never look for it online
     container_name: vouchflow-dashboard
     restart: unless-stopped
     command: ["python", "-m", "streamlit", "run", "dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
