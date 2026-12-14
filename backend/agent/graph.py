@@ -10,6 +10,11 @@ Pipeline Steps:
 6. write_explanation          -> Injection scan -> LLM (with fallback) -> grounding check
 7. compile_report             -> Compiles the final InvestigationReport
 
+Multi-agent team:
+These step functions are the "skills" of the agent team in team.py. A Supervisor Agent
+routes the work between Intake, Matching, Contract, Writer, Reviewer and Reporter agents.
+run_investigation() runs that team.
+
 Auditing:
 Every step (including every guardrail decision) writes to audit_logs.
 
@@ -47,7 +52,7 @@ from backend.agent.tools import (
 from backend.config import settings
 from backend.database.models import AuditLog, Invoice
 from backend.guardrails.grounding import ground_check_explanation
-from backend.guardrails.injection import scan_for_injection
+from backend.guardrails.injection import InjectionResult, scan_for_injection
 from backend.guardrails.permissions import check_permission
 
 # Try importing google.genai safely (same pattern as invoice_reader.py)
@@ -715,22 +720,32 @@ def write_explanation(state: InvestigationState) -> Dict[str, Any]:
     citations = state.get("contract_citations") or []
 
     blocked_actions: List[str] = []
+    # Multi-agent team: the Reviewer Agent's notes for a second draft (None on the first draft)
+    review_feedback: Optional[str] = state.get("review_feedback")
 
-    # (a) Injection scan
-    injection_result = scan_for_injection(
-        invoice_data=inv_data,
-        extraction_data=ext_data,
-    )
-    log_audit_step(
-        db=db,
-        who=who,
-        action="guardrail_injection_scan",
-        details=(
-            f"Injection scan for invoice ID {invoice_id}: "
-            f"detected={injection_result.detected}, "
-            f"patterns={injection_result.matched_patterns[:3]}."
-        ),
-    )
+    # (a) Injection scan. The team's Intake Agent already scanned (and logged) it: reuse that.
+    pre_scan = state.get("injection_scan")
+    if pre_scan is not None:
+        injection_result = InjectionResult(
+            detected=bool(pre_scan.get("detected")),
+            matched_patterns=list(pre_scan.get("matched_patterns") or []),
+            warning_message=str(pre_scan.get("warning_message") or ""),
+        )
+    else:
+        injection_result = scan_for_injection(
+            invoice_data=inv_data,
+            extraction_data=ext_data,
+        )
+        log_audit_step(
+            db=db,
+            who=who,
+            action="guardrail_injection_scan",
+            details=(
+                f"Injection scan for invoice ID {invoice_id}: "
+                f"detected={injection_result.detected}, "
+                f"patterns={injection_result.matched_patterns[:3]}."
+            ),
+        )
 
     # (b) Permission checks
     perm = check_permission("write_report", caller=who)
@@ -773,7 +788,20 @@ def write_explanation(state: InvestigationState) -> Dict[str, Any]:
     if _ALLOW_LLM.get() is False:
         # Default for the dashboard/API: deterministic template, no Gemini call (llm_used=False)
         explanation_text = template_explanation
-    elif cache_key in _EXPLANATION_CACHE:
+    elif state.get("safe_mode"):
+        # Team safe mode: the invoice contains instruction-like text, so it is never sent to the LLM
+        explanation_text = template_explanation
+        limitations.append(
+            "Safe mode: invoice text looked like an attack, so it was not sent to the LLM. "
+            "The template explanation was used."
+        )
+        log_audit_step(
+            db=db,
+            who=who,
+            action="agent_safe_mode_template",
+            details=f"Safe mode for invoice ID {invoice_id}: LLM skipped because injection was detected.",
+        )
+    elif cache_key in _EXPLANATION_CACHE and not review_feedback:
         explanation_text = _EXPLANATION_CACHE[cache_key]
         llm_used = True
         log_audit_step(
@@ -786,6 +814,13 @@ def write_explanation(state: InvestigationState) -> Dict[str, Any]:
         prompt_text = _build_llm_prompt_text(
             invoice_id, inv_data, match_result, findings, citations, recommended_action
         )
+        if review_feedback:
+            # Second draft: the Reviewer Agent explains what was wrong with the first one
+            prompt_text += (
+                "\n\nREVIEWER FEEDBACK ON YOUR PREVIOUS DRAFT (fix all of it):\n"
+                f"{review_feedback}\n"
+                "Use ONLY numbers and clause names that appear in the evidence above."
+            )
 
         llm_output: Optional[str] = None
         try:
@@ -952,6 +987,8 @@ def compile_report(state: InvestigationState) -> Dict[str, Any]:
         injection_detected=injection_detected,
         blocked_actions=blocked_actions,
         llm_used=llm_used,
+        agent_trace=list(state.get("agent_trace") or []),
+        review_rounds=int(state.get("review_rounds", 0)),
     )
 
     log_audit_step(
@@ -996,6 +1033,8 @@ def create_investigation_graph() -> StateGraph:
     return workflow.compile()
 
 
+# The original single-agent pipeline (one fixed line of steps). Kept for comparison and for
+# anyone who imports it; run_investigation() now uses the multi-agent team in team.py.
 investigation_app = create_investigation_graph()
 
 
@@ -1006,7 +1045,7 @@ def run_investigation(
     allow_llm: Optional[bool] = None,
 ) -> InvestigationReport:
     """
-    Runs the LangGraph investigation workflow end-to-end for one invoice.
+    Runs the multi-agent investigation team (backend/agent/team.py) end-to-end for one invoice.
     Returns the validated InvestigationReport.
     """
     initial_state: InvestigationState = {
@@ -1031,6 +1070,16 @@ def run_investigation(
         "injection_detected": False,
         "blocked_actions": [],
         "llm_used": False,
+        # Multi-agent team state
+        "next_agent": "",
+        "next_reason": "",
+        "agent_trace": [],
+        "injection_scan": None,
+        "safe_mode": False,
+        "review_feedback": None,
+        "review_rounds": 0,
+        "review_passed": False,
+        "contract_done": False,
     }
 
     workspace_id = None
@@ -1039,7 +1088,10 @@ def run_investigation(
     token = _AUDIT_WORKSPACE.set(workspace_id)
     llm_token = _ALLOW_LLM.set(allow_llm)
     try:
-        final_state = investigation_app.invoke(initial_state)
+        # Multi-agent team (supervisor + specialists). Imported here to avoid a circular import:
+        # team.py reuses the node functions of this file.
+        from backend.agent.team import team_app
+        final_state = team_app.invoke(initial_state, {"recursion_limit": 40})
     finally:
         _ALLOW_LLM.reset(llm_token)
         _AUDIT_WORKSPACE.reset(token)

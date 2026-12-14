@@ -98,6 +98,37 @@ m4.metric("Contract quotes", len(report.get("contract_citations", [])))
 action = report.get("recommended_next_action")
 ui.action_box(action, f"**Agent recommendation:** {ui.action_label(action)} (advice only — a person decides)")
 
+# ---------------------------------------------------------------------
+# Agent team: who did what, in order (multi-agent run)
+# ---------------------------------------------------------------------
+STEP_ICONS = {
+    "intake_agent": "📥", "matching_agent": "⚖️", "contract_agent": "📜",
+    "writer_agent": "✍️", "reviewer_agent": "🧐", "reporter_agent": "📋",
+}
+STATUS_TAGS = {"done": "✅ done", "revise": "🔁 sent back", "alert": "🚨 security alert"}
+trace = report.get("agent_trace") or []
+st.subheader("Agent team")
+if not trace:
+    st.caption("This report was made before the multi-agent team existed. Run the investigation again to see it.")
+else:
+    rounds = int(report.get("review_rounds", 0))
+    st.caption(
+        f"A Supervisor Agent sent the work to {len(trace)} agent steps. "
+        + (f"The Reviewer sent the draft back {rounds} time(s) for corrections." if rounds
+           else "The Reviewer accepted the first draft.")
+    )
+    for s in trace:
+        icon = STEP_ICONS.get(s.get("agent"), "🤖")
+        tag = STATUS_TAGS.get(s.get("status"), s.get("status", ""))
+        with st.container(border=True):
+            st.markdown(f"**{s.get('step')}. {icon} {s.get('title')}** · {tag}")
+            st.write(s.get("summary") or "")
+            extra = f"Supervisor: {s.get('why')}" if s.get("why") else ""
+            if s.get("tools_used"):
+                extra += ("  ·  " if extra else "") + "Tools: " + ", ".join(s["tools_used"])
+            if extra:
+                st.caption(extra)
+
 st.subheader("Explanation")
 st.write(report.get("explanation") or "—")
 st.caption(

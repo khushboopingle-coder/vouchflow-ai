@@ -21,7 +21,8 @@ against purchase orders (PO), goods received notes (GRN) and supplier contracts
 - Gemini via `google-genai` directly (automatic model switching via `GEMINI_MODEL_LIST`)
 - Contract search (RAG): LangChain `Chroma` wrapper (from `langchain_community`) + ChromaDB,
   local ONNX MiniLM embeddings, stored in `data/chroma_db/`
-- Investigation Agent: LangGraph `StateGraph`
+- Investigation: multi-agent LangGraph team (`backend/agent/team.py`): rule-based supervisor + intake, matching,
+  contract, writer, reviewer (one revision loop), reporter agents; per-agent tools in `permissions.AGENT_ROLE_TOOLS`
 
 ## Folders
 - `backend/main.py` — FastAPI routes: health, invoices list/detail/upload, extract, check,
@@ -46,7 +47,8 @@ against purchase orders (PO), goods received notes (GRN) and supplier contracts
   Table `invoice_decisions`. Does NOT change `invoices.status`.
 - `backend/tools/` — `invoice_reader.py` (pdfplumber + Gemini), `matcher.py` (rule-based,
   no LLM), `contract_finder.py` (RAG), `embeddings.py`
-- `backend/agent/` — `graph.py` (LangGraph nodes), `state.py`, `tools.py`
+- `backend/agent/` — `team.py` (multi-agent team, used by `run_investigation`), `graph.py` (step functions +
+  old single-agent graph), `state.py`, `tools.py`
 - `backend/guardrails/` — `grounding.py`, `permissions.py`, `injection.py`
 - `dashboard/app.py` — entry point / router (Streamlit Cloud main file): `st.navigation`
   (hidden) + own sidebar menu via `st.page_link`; Home, Investigation, Approvals, Evals

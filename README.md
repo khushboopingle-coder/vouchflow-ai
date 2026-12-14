@@ -39,7 +39,7 @@ flowchart LR
 
     subgraph Core[VouchFlow core services]
         Reader["Invoice reader<br/>pdfplumber + Gemini"] --> Matcher["3-way matcher<br/>rules only, no AI"]
-        Matcher --> Agent["Investigation agent<br/>LangGraph + guardrails"]
+        Matcher --> Agent["Multi-agent investigation team<br/>LangGraph supervisor + 6 agents + guardrails"]
         Agent --> RAG[("Contract search<br/>RAG with Chroma")]
     end
 
@@ -75,13 +75,44 @@ sequenceDiagram
 | **Invoice reader** | pdfplumber text + Gemini (with automatic model switching); fails safely: unreadable invoices go to "needs review" |
 | **3-way matcher** | Rule engine in pure Python: price, quantity, totals/GST, missing PO, duplicates, low-confidence extraction |
 | **Contract search (RAG)** | Clause-level semantic search over supplier contracts (ChromaDB + local ONNX embeddings); says "no source found" instead of guessing; one private index per workspace |
-| **Investigation agent** | LangGraph workflow: load, match, fetch PO/GRN facts, search contract, build evidence, explain. Advisory only |
+| **Investigation team (multi-agent)** | LangGraph supervisor routes the work between 6 specialist agents: intake + security scan, 3-way matching, contract search, writer, reviewer (sends bad drafts back once), reporter. Least-privilege tools per agent. Advisory only |
 | **Guardrails** | *Grounding* (numbers in the explanation must exist in the evidence), *permissions* (the agent can never approve or pay), *injection check* (instructions hidden inside an invoice are ignored) |
 | **Approvals** | Only a named person can decide; software names (agent, bot, n8n, ...) are refused; a note is required to reject or to override the agent; one decision per report; audit-logged |
 | **Workspaces and login** | Email + password (bcrypt). Every user has a private workspace; every query is filtered by workspace |
 | **Your own data** | Upload invoices (PDF/PNG/JPG), purchase orders, goods received notes and contract prices (CSV with templates), contract documents (TXT/PDF) |
 | **Ingest API + n8n** | API keys per workspace (stored as hashes), rate limit, ready-made n8n workflows (Gmail to Telegram, and a webhook for testing) |
 | **Fair AI limits** | Template explanations by default; real Gemini explanations limited to 5 per user per day |
+
+## Multi-agent investigation team
+
+```mermaid
+flowchart TD
+    S["Supervisor Agent<br/>(routes the work, no tools)"]
+    S --> I["Intake Agent<br/>read invoice + injection scan"]
+    S --> M["Matching Agent<br/>3-way match + evidence"]
+    S --> C["Contract Agent<br/>supplier contract RAG"]
+    S --> W["Writer Agent<br/>Gemini or template + grounding"]
+    S --> R["Reviewer Agent<br/>quality control"]
+    S --> P["Reporter Agent<br/>final report"]
+    I --> S
+    M --> S
+    C --> S
+    W --> S
+    R -- "draft sent back once" --> S
+```
+
+- **Supervisor**: after every step it looks at the shared state and picks the next agent, and writes *why* to the audit log.
+  Rules, not an LLM, so the route in a finance workflow is predictable and auditable.
+- **Safe mode**: if the Intake Agent finds instruction-like text in an invoice, the invoice text is never sent to the LLM
+  and a person must review it.
+- **Reviewer loop**: the Reviewer checks the draft for invented numbers, failed checks it forgot to mention, and any claim
+  that the system approved or paid. It can send the draft back to the Writer once with written feedback; an
+  approval/payment claim that survives is replaced by the safe template.
+- **Least privilege**: each agent may use only its own tools (`AGENT_ROLE_TOOLS` in `backend/guardrails/permissions.py`).
+  No agent can approve, pay, modify data or send email.
+- The Investigation page shows the team's steps: which agent ran, why, which tools it used and what it found.
+
+Code: `backend/agent/team.py` (team) reusing the step functions in `backend/agent/graph.py`. Tests: `tests/test_multi_agent.py`.
 
 ## Run it on your computer
 

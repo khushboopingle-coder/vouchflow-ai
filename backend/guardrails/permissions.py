@@ -124,8 +124,40 @@ def check_permission(action: str, caller: str = "investigation_agent") -> Permis
         )
 
 
+# Multi-agent team (backend/agent/team.py): least privilege. Each specialist agent may use
+# ONLY the tools of its own job. Nobody on the team may approve, pay, modify or send email.
+AGENT_ROLE_TOOLS: Dict[str, List[str]] = {
+    "investigation_agent": list(AGENT_ALLOWED_TOOLS),
+    "supervisor_agent": [],                                       # only routes; uses no tools
+    "intake_agent": ["get_invoice", "get_extraction"],
+    "matching_agent": ["run_matcher", "get_po_and_grn"],
+    "contract_agent": ["search_contract"],
+    "writer_agent": ["write_report"],
+    "reviewer_agent": [],                                         # only reads the draft report
+    "reporter_agent": ["write_report"],
+}
+
+
 def get_allowed_tools(role: str = "investigation_agent") -> List[str]:
     """Return the list of tool names the given role may call automatically."""
-    # Currently only one agent role is defined
-    return list(AGENT_ALLOWED_TOOLS)
+    return list(AGENT_ROLE_TOOLS.get(role, []))
+
+
+def check_agent_tool(agent: str, tool: str) -> PermissionResult:
+    """
+    Least-privilege check for the multi-agent team: the tool must be safe in the policy
+    table AND on this agent's own tool list. Unknown agents get no tools (fail-safe).
+    """
+    base = check_permission(tool, caller=agent)
+    if not base.allowed:
+        return base
+    if tool not in AGENT_ROLE_TOOLS.get(agent, []):
+        return PermissionResult(
+            action=tool,
+            allowed=False,
+            policy_level=base.policy_level,
+            reason=f"BLOCKED: '{tool}' is not on the tool list of '{agent}' (least privilege).",
+            blocked=True,
+        )
+    return base
 
