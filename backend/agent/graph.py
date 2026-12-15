@@ -869,9 +869,15 @@ def write_explanation(state: InvestigationState) -> Dict[str, Any]:
         )
 
     # (d) Grounding check
+    # The invoice's own ID and number are facts too (the prompt shows them), so they are allowed
+    invoice_facts = {
+        "invoice_id": invoice_id,
+        "invoice_number": inv_data.get("invoice_number"),
+        "invoice_date": inv_data.get("invoice_date"),
+    }
     grounding = ground_check_explanation(
         explanation=explanation_text,
-        findings=findings,
+        findings=list(findings) + [invoice_facts],
         citations=citations,
     )
     log_audit_step(

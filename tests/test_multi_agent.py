@@ -219,3 +219,14 @@ def test_report_saved_before_the_team_still_loads():
     }
     report = InvestigationReport(**old)
     assert report.agent_trace == [] and report.review_rounds == 0
+
+
+@needs_clean
+def test_invoice_id_in_explanation_is_not_unverified(db):
+    _EXPLANATION_CACHE.clear()
+    text = f"Invoice {CLEAN_ID} is verified with no discrepancies."
+    with patch("backend.agent.graph._call_llm_for_explanation", return_value=text):
+        report = run_investigation(CLEAN_ID, db, who="multi_agent_tester_invoice_id")
+    assert "[unverified]" not in report.explanation
+    assert report.grounding_failed == 0
+    assert report.review_rounds == 0
