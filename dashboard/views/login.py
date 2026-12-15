@@ -3,7 +3,7 @@ VouchFlow AI — Log in / Create account
 The router (dashboard/app.py) calls render() for EVERY address while nobody is logged in.
 Passwords are checked and stored by backend/services/auth_service.py (bcrypt hashes only).
 
-Design: warm sand background, soft orange glow, frosted-glass cards.
+Design: the app's cream + brown colours, a soft copper glow, frosted-glass cards.
 Left: headline + a glass preview of the agent team. Right: the login card.
 All styles below apply to this page only. Colours come from ui_common.PALETTE.
 """
@@ -27,7 +27,7 @@ _DUNES = (
     "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320' preserveAspectRatio='none'>"
     "<path fill='%23EBD9C6' fill-opacity='0.55' d='M0 190 C 240 120 420 250 720 190 C 1000 135 1200 230 1440 170 L1440 320 L0 320Z'/>"
     "<path fill='%23E4C9AE' fill-opacity='0.55' d='M0 250 C 300 190 520 300 820 245 C 1080 200 1260 280 1440 240 L1440 320 L0 320Z'/>"
-    "<path fill='%23F1B98C' fill-opacity='0.35' d='M0 290 C 360 250 640 320 960 285 C 1180 262 1320 300 1440 290 L1440 320 L0 320Z'/>"
+    "<path fill='%23D9B79C' fill-opacity='0.35' d='M0 290 C 360 250 640 320 960 285 C 1180 262 1320 300 1440 290 L1440 320 L0 320Z'/>"
     "</svg>"
 )
 
@@ -40,8 +40,8 @@ LOGIN_CSS = Template("""
 [data-testid="stApp"] {
     background:
         url("__DUNES__") bottom center / 100% 34vh no-repeat,
-        radial-gradient(900px 520px at 78% 18%, rgba(255, 166, 102, .32), transparent 60%),
-        radial-gradient(700px 480px at 8% 92%, rgba(242, 140, 72, .20), transparent 60%),
+        radial-gradient(900px 520px at 78% 18%, rgba(192, 112, 63, .20), transparent 60%),
+        radial-gradient(700px 480px at 8% 92%, rgba(140, 75, 50, .12), transparent 60%),
         linear-gradient(160deg, $sand_light 0%, $sand 55%, $sand_deep 100%);
     background-attachment: fixed;
 }
@@ -53,7 +53,7 @@ LOGIN_CSS = Template("""
     width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center;
     justify-content: center; color: #fff; font-weight: 800; font-size: 1.1rem;
     background: linear-gradient(145deg, $glow, $glow_deep);
-    box-shadow: 0 8px 20px rgba(226, 98, 31, .35);
+    box-shadow: 0 8px 20px rgba(140, 75, 50, .35);
 }
 .lg-name { font-weight: 800; font-size: 1.08rem; color: $ink; letter-spacing: -.02em; }
 .lg-name span { color: $glow_deep; }
@@ -65,7 +65,7 @@ LOGIN_CSS = Template("""
 }
 .lg-eyebrow::before {
     content: ""; width: 7px; height: 7px; border-radius: 50%; background: $glow_mid;
-    box-shadow: 0 0 0 4px rgba(240, 122, 44, .18);
+    box-shadow: 0 0 0 4px rgba(192, 112, 63, .18);
 }
 .lg-h1 {
     font-size: clamp(2.6rem, 5vw, 4.1rem); line-height: 1.02; font-weight: 600;
@@ -84,8 +84,8 @@ LOGIN_CSS = Template("""
 .lg-visual { position: relative; height: 250px; margin-top: 2.4rem; }
 .lg-fin {
     position: absolute; border-radius: 26px;
-    background: linear-gradient(160deg, rgba(255, 150, 80, .85), rgba(226, 98, 31, .25));
-    filter: blur(.3px); box-shadow: 0 30px 60px rgba(226, 98, 31, .25);
+    background: linear-gradient(160deg, rgba(192, 112, 63, .85), rgba(140, 75, 50, .25));
+    filter: blur(.3px); box-shadow: 0 30px 60px rgba(140, 75, 50, .25);
 }
 .lg-fin.a { width: 120px; height: 210px; left: 300px; top: 10px; transform: rotate(14deg); opacity: .55; }
 .lg-fin.b { width: 90px; height: 170px; left: 380px; top: 40px; transform: rotate(24deg); opacity: .35; }
@@ -98,19 +98,19 @@ LOGIN_CSS = Template("""
 }
 .lg-glass-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
 .lg-glass-title { font-size: .78rem; font-weight: 700; color: $ink; }
-.lg-pill { font-size: .66rem; font-weight: 700; color: $glow_text; background: rgba(255, 138, 61, .14);
+.lg-pill { font-size: .66rem; font-weight: 700; color: $glow_text; background: rgba(192, 112, 63, .14);
     padding: 3px 9px; border-radius: 99px; }
 .lg-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: .8rem; color: $ink; }
 .lg-row + .lg-row { border-top: 1px solid rgba(120, 72, 40, .08); }
 .lg-dot { width: 22px; height: 22px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
     font-size: .7rem; color: #fff; background: linear-gradient(145deg, $glow, $glow_deep); }
 .lg-row .lg-bar { margin-left: auto; height: 5px; width: 70px; border-radius: 99px;
-    background: linear-gradient(90deg, $glow, rgba(255, 154, 77, .15)); }
+    background: linear-gradient(90deg, $glow, rgba(192, 112, 63, .15)); }
 .lg-orb {
     position: absolute; left: 330px; top: 128px; width: 118px; height: 118px; border-radius: 50%;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     background: radial-gradient(circle at 35% 30%, $glow_light, $glow_mid 55%, $glow_deep);
-    box-shadow: 0 0 0 10px rgba(255, 160, 100, .18), 0 0 60px rgba(242, 122, 43, .55);
+    box-shadow: 0 0 0 10px rgba(192, 112, 63, .18), 0 0 60px rgba(192, 112, 63, .55);
     color: #fff;
 }
 .lg-orb b { font-size: 1.7rem; font-weight: 700; letter-spacing: -.03em; line-height: 1; }
@@ -138,15 +138,15 @@ LOGIN_CSS = Template("""
 .st-key-login_card [data-baseweb="input"] { border-radius: 14px; background: #fff;
     border-color: rgba(120, 72, 40, .14); }
 .st-key-login_card [data-baseweb="input"]:focus-within { border-color: $glow_mid;
-    box-shadow: 0 0 0 3px rgba(240, 122, 44, .18); }
+    box-shadow: 0 0 0 3px rgba(192, 112, 63, .18); }
 .st-key-login_card button[data-testid="stBaseButton-primaryFormSubmit"] {
     border: none !important; border-radius: 999px !important; padding: .7rem 1rem; font-weight: 700;
     color: #fff !important; background: linear-gradient(100deg, $glow, $glow_deep) !important;
-    box-shadow: 0 12px 26px rgba(224, 86, 26, .32);
+    box-shadow: 0 12px 26px rgba(140, 75, 50, .32);
     transition: transform .15s ease, box-shadow .15s ease;
 }
 .st-key-login_card button[data-testid="stBaseButton-primaryFormSubmit"]:hover {
-    transform: translateY(-1px); box-shadow: 0 16px 30px rgba(224, 86, 26, .4); color: #fff;
+    transform: translateY(-1px); box-shadow: 0 16px 30px rgba(140, 75, 50, .4); color: #fff;
 }
 .lg-foot { text-align: center; color: $muted; font-size: .74rem; margin-top: .6rem; }
 .lg-foot b { color: $glow_text; font-weight: 600; }
