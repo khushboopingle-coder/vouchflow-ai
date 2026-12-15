@@ -63,6 +63,17 @@ PALETTE: Dict[str, str] = {
     "pending_approval": "#8C4B32",
     # shadow tint (from the main text colour)
     "shadow": "#3A2A22",
+    # login page: sand background + orange glow (dashboard/views/login.py)
+    "sand_light": "#FBF6F0",
+    "sand": "#F4EAE0",
+    "sand_deep": "#EFE1D3",
+    "glow_light": "#FFC08F",
+    "glow": "#FF8A3D",
+    "glow_mid": "#F07A2C",
+    "glow_deep": "#E0561A",
+    "glow_text": "#C2571B",
+    "ink": "#2E211B",
+    "ink_soft": "#7A6457",
 }
 FONT_FAMILY = "'DM Sans', 'Inter', system-ui, sans-serif"
 FONT_URL = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap"
